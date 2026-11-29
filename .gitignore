@@ -1,0 +1,10 @@
+# Ignore compiled build artifacts and dependencies
+/target/
+
+# Ignore backup files created by rustfmt
+**/*.rs.bk
+
+# Ignore MSVC Windows debugging files
+*.pdb
+
+*.exe
