@@ -1,0 +1,179 @@
+name: Auto Generate Developer Changelog
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "PR number to generate a changelog entry for"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: changelog-main
+  cancel-in-progress: false
+
+jobs:
+  update-changelog:
+    name: Update CHANGELOG.md from Merged PR
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Fetch PR message and update CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          repo = os.environ["GITHUB_REPO"]
+          pr_number = str(os.environ["PR_NUMBER"]).strip()
+
+          if not pr_number.isdigit():
+              sys.exit(f"Invalid PR number: {pr_number!r}")
+
+          # Fetch PR title, feature description (body), author, and merge metadata via GitHub CLI
+          cmd = [
+              "gh", "pr", "view", pr_number,
+              "--repo", repo,
+              "--json", "number,title,body,url,author,mergedAt,mergeCommit"
+          ]
+          result = subprocess.run(cmd, check=True, capture_output=True, text=True)
+          pr = json.loads(result.stdout)
+
+          number = pr["number"]
+          title = (pr.get("title") or f"PR #{number}").strip()
+          raw_body = pr.get("body") or ""
+          pr_url = pr.get("url") or f"https://github.com/{repo}/pull/{number}"
+          author = (pr.get("author") or {}).get("login") or "unknown"
+          merged_at = pr.get("mergedAt")
+          merge_sha = (pr.get("mergeCommit") or {}).get("oid") or ""
+
+          # Format merge date (YYYY-MM-DD)
+          if merged_at:
+              date_str = merged_at[:10]
+          else:
+              date_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+
+          # Read crate version from Cargo.toml if present
+          crate_version = None
+          cargo_toml = pathlib.Path("Cargo.toml")
+          if cargo_toml.exists():
+              cargo_text = cargo_toml.read_text(encoding="utf-8")
+              match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', cargo_text)
+              if match:
+                  crate_version = match.group(1)
+
+          # Clean and normalize PR feature description
+          body = raw_body.replace("\r\n", "\n").replace("\r", "\n")
+          body = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL).strip()
+
+          if body:
+              # Shift markdown headings outside fenced code blocks so they nest cleanly under ### Feature Description
+              normalized_lines = []
+              in_code_block = False
+              for line in body.split("\n"):
+                  if re.match(r"^\s*(```|~~~)", line):
+                      in_code_block = not in_code_block
+                      normalized_lines.append(line)
+                      continue
+                  if not in_code_block:
+                      heading_match = re.match(r"^(#{1,3})\s+(.*)$", line)
+                      if heading_match:
+                          normalized_lines.append(f"#### {heading_match.group(2)}")
+                          continue
+                  normalized_lines.append(line)
+              description_md = "\n".join(normalized_lines).strip()
+          else:
+              description_md = "_No feature description provided._"
+
+          # Build metadata line
+          meta_parts = []
+          if crate_version:
+              meta_parts.append(f"**Crate Version:** `v{crate_version}`")
+          meta_parts.append(f"**Author:** [@{author}](https://github.com/{author})")
+          if merge_sha:
+              short_sha = merge_sha[:7]
+              meta_parts.append(f"**Commit:** [`{short_sha}`](https://github.com/{repo}/commit/{merge_sha})")
+          meta_line = " | ".join(meta_parts)
+
+          entry = (
+              f"## [{date_str}] {title} ([#{number}]({pr_url}))\n\n"
+              f"{meta_line}\n\n"
+              f"### Feature Description\n\n"
+              f"{description_md}\n\n"
+              f"---\n"
+          )
+
+          changelog_path = pathlib.Path("CHANGELOG.md")
+          marker = "<!-- CHANGELOG_ENTRIES -->"
+          default_header = (
+              "# Developer Changelog\n\n"
+              "All notable features, fixes, and developer updates merged into `main` "
+              "are automatically documented in this file.\n\n"
+              f"{marker}\n"
+          )
+
+          if changelog_path.exists():
+              existing = changelog_path.read_text(encoding="utf-8")
+          else:
+              existing = default_header
+
+          # Prevent duplicate entries for the same PR
+          if f"([#{number}](" in existing:
+              print(f"PR #{number} is already recorded in CHANGELOG.md. Skipping.")
+              sys.exit(0)
+
+          if marker in existing:
+              before, after = existing.split(marker, 1)
+              updated = f"{before}{marker}\n\n{entry}\n{after.lstrip()}"
+          else:
+              # Fallback if marker was manually removed: insert after main title or prepend
+              lines = existing.splitlines(keepends=True)
+              if lines and lines[0].startswith("# "):
+                  updated = f"{lines[0]}\n{marker}\n\n{entry}\n{''.join(lines[1:]).lstrip()}"
+              else:
+                  updated = f"{default_header}\n{entry}\n{existing.lstrip()}"
+
+          changelog_path.write_text(updated.rstrip() + "\n", encoding="utf-8")
+          print(f"Generated CHANGELOG.md entry for PR #{number}: {title}")
+          PY
+
+      - name: Commit and push CHANGELOG.md
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add CHANGELOG.md
+          if git diff --cached --quiet; then
+            echo "No changes to CHANGELOG.md to commit."
+            exit 0
+          fi
+
+          git commit -m "docs(changelog): add entry for PR #${PR_NUMBER} [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
