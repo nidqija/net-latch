@@ -1,5 +1,57 @@
+mod client;
+
+use client::homepage::HomePageProperties;
+use eframe::egui;
 
 
-fn main() {
-    println!("Hello, world!");
+fn main() -> eframe::Result {
+
+    // create a new wgpu setup
+    // in this function , we are restricting our app to use the primary backend list of our gpu
+    // the primary backend of our gpu will be the one that is most performant for our app
+    // opengl is not supported in our system or it might be corrupted
+    // therefore , we pivot our eframe library to find a whitelist of our driver gpu
+    let mut wgpu_setup = 
+    eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle();
+    wgpu_setup.instance_descriptor.backends = eframe::wgpu::Backends::from_env().unwrap_or(eframe::wgpu::Backends::PRIMARY);
+
+
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_inner_size([400.0 , 500.0]),
+        wgpu_options: eframe::egui_wgpu::WgpuConfiguration{
+            wgpu_setup: eframe::egui_wgpu::WgpuSetup::CreateNew(wgpu_setup),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+
+    eframe::run_native(
+        "My first rust app"
+        , 
+        options,
+        Box::new(|cc| Ok(Box::new(<MyApp>::default()))),
+        
+    
+    )
+    
 }
+
+
+#[derive(Default)]
+struct MyApp {
+    homepage: HomePageProperties,
+}
+
+
+// function to update the ui of the app during runtime
+// this function is called every time the app is updated
+impl eframe::App for MyApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        egui::CentralPanel::default().show (ui, |ui| {
+            self.homepage.home_page_ui(ui);
+        });
+    }
+}
+
+
+
