@@ -1,4 +1,4 @@
-use eframe::egui::{FontData, FontDefinitions, FontFamily};
+use eframe::egui::{ self , FontData, FontDefinitions, FontFamily};
 
 // global font setting for the whole application
 
@@ -6,7 +6,7 @@ use eframe::egui::{FontData, FontDefinitions, FontFamily};
 pub fn configure_font(ctx: &egui::Context){
     let mut default_fonts = FontDefinitions::default();
 
-    default_fonts.font_data.insert("my font".to_owned(),
+    default_fonts.font_data.insert("figtree".to_owned(),
     std::sync::Arc::new(
         FontData::from_static(include_bytes!("../public/Figtree-Regular.ttf"))
     )
@@ -14,9 +14,9 @@ pub fn configure_font(ctx: &egui::Context){
 
     default_fonts.families.insert(
         FontFamily::Name("Figtree".into()),
-        vec!["header_font".to_owned()],
+        vec!["figtree".to_owned()],
     );
 
 
-    ctx.set_fonts(fonts);
+    ctx.set_fonts(default_fonts);
 }
