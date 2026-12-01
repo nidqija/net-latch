@@ -17,9 +17,12 @@ impl HomePageProperties {
     pub fn home_page_ui(&mut self , ui: &mut egui::Ui){
     
     let figtree = egui::FontFamily::Name("Figtree".into());
+    let mut items: Vec<String> = Vec::new();
 
+    items.push("Hello World".to_string());
+    items.push("Goodbye World".to_string());
     
-    
+
     // instantiate 
     let homepagedata = HomePageProperties {
         title : "Welcome to the Home Page".to_string(),
@@ -32,7 +35,7 @@ impl HomePageProperties {
     });
     
 
-    ui.add_space(10.0);
+    ui.add_space(20.0);
 
     ui.vertical_centered(|ui| {
     ui.label(egui::RichText::new(homepagedata.title.clone()).family(figtree.clone()).color(egui::Color32::BLACK)); // make a deep copy of the title string and pass it to the header function
@@ -50,6 +53,17 @@ impl HomePageProperties {
         println!("button is clicked")
     }
     });
+
+   ui.vertical_centered(|ui | {
+    // pass the reference of item rather than item variable itself
+    for item in &items {
+        if ui.button(egui::RichText::new(item).family(figtree.clone()).color(egui::Color32::WHITE)).clicked(){
+            println!("{item} is clicked!");
+            
+        };
+    }
+   });
+    
     
 
 }
