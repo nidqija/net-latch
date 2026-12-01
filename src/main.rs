@@ -4,6 +4,9 @@ use client::homepage::HomePageProperties;
 use eframe::egui;
 
 
+
+
+
 fn main() -> eframe::Result {
 
     // create a new wgpu setup
@@ -17,7 +20,8 @@ fn main() -> eframe::Result {
 
 
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([400.0 , 500.0]),
+        
+        viewport: egui::ViewportBuilder::default().with_inner_size([700.0 , 500.0]),
         wgpu_options: eframe::egui_wgpu::WgpuConfiguration{
             wgpu_setup: eframe::egui_wgpu::WgpuSetup::CreateNew(wgpu_setup),
             ..Default::default()
@@ -47,7 +51,8 @@ struct MyApp {
 // this function is called every time the app is updated
 impl eframe::App for MyApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::CentralPanel::default().show (ui, |ui| {
+        egui::Frame::NONE.fill(egui::Color32::WHITE).show (ui, |ui| {
+            ui.set_min_size(egui::vec2(700.0, 500.0));
             self.homepage.home_page_ui(ui);
         });
     }
