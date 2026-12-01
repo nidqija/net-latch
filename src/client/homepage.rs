@@ -1,6 +1,7 @@
 use eframe::{egui::{self, Color32}, wgpu::PolygonMode::Fill};
 
 
+
 // define a struct to hold the state of the app
 #[derive(Default)]
 pub struct HomePageProperties {
@@ -14,6 +15,8 @@ pub struct HomePageProperties {
 
 impl HomePageProperties {
     pub fn home_page_ui(&mut self , ui: &mut egui::Ui){
+    
+    let figtree = egui::FontFamily::Name("Figtree".into());
 
     
     
@@ -25,19 +28,19 @@ impl HomePageProperties {
 
     ui.vertical_centered(|ui|{
         ui.add_space(10.0);
-        ui.heading(egui::RichText::new("Net-Latch Desktop").color(egui::Color32::BLACK));
+        ui.heading(egui::RichText::new("Net-Latch Desktop").family(figtree.clone()).color(egui::Color32::BLACK));
     });
     
 
     ui.add_space(10.0);
 
     ui.vertical_centered(|ui| {
-    ui.label(egui::RichText::new(homepagedata.title.clone()).color(egui::Color32::BLACK)); // make a deep copy of the title string and pass it to the header function
+    ui.label(egui::RichText::new(homepagedata.title.clone()).family(figtree.clone()).color(egui::Color32::BLACK)); // make a deep copy of the title string and pass it to the header function
     });
 
 
     ui.vertical_centered( |ui| {
-    ui.label(egui::RichText::new(homepagedata.description.clone()).color(egui::Color32::BLACK)); // make a deep copy of the description string and pass it to the label function
+    ui.label(egui::RichText::new(homepagedata.description.clone()).family(figtree.clone()).color(egui::Color32::BLACK)); // make a deep copy of the description string and pass it to the label function
     });
 
     ui.add_space(10.0);

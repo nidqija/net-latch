@@ -1,4 +1,5 @@
 mod client;
+mod config;
 
 use client::homepage::HomePageProperties;
 use eframe::egui;
@@ -33,7 +34,11 @@ fn main() -> eframe::Result {
         "My first rust app"
         , 
         options,
-        Box::new(|cc| Ok(Box::new(<MyApp>::default()))),
+        Box::new(|cc| {
+            config::font::configure_font(&cc.egui_ctx);
+            Ok(Box::new(<MyApp>::default()))
+        } ),
+        
         
     
     )
