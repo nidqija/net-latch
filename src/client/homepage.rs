@@ -17,24 +17,29 @@ impl HomePageProperties {
     pub fn home_page_ui(&mut self , ui: &mut egui::Ui){
     
     let figtree = egui::FontFamily::Name("Figtree".into());
+
+    // create a vector object in string data type
     let mut items: Vec<String> = Vec::new();
 
+    // push new items in vector in string format
     items.push("Hello World".to_string());
     items.push("Goodbye World".to_string());
     
 
-    // instantiate 
+    // instantiate home page properties under respective attributes
     let homepagedata = HomePageProperties {
         title : "Welcome to the Home Page".to_string(),
         description : "This is the home page of the application. Here you can find various features and information about the app.".to_string(),
     };
 
+    // add vertical centered attribute on header
+    // enables header to be on upper top center alighment
     ui.vertical_centered(|ui|{
         ui.add_space(10.0);
         ui.heading(egui::RichText::new("Net-Latch Desktop").family(figtree.clone()).color(egui::Color32::BLACK));
     });
     
-
+    // add spacing in between headers and labels
     ui.add_space(20.0);
 
     ui.vertical_centered(|ui| {
