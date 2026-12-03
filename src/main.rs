@@ -1,5 +1,6 @@
 mod client;
 mod config;
+mod server;
 
 use client::homepage::HomePageProperties;
 use eframe::egui;

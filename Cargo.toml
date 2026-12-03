@@ -7,4 +7,4 @@ edition = "2024"
 eframe = { version = "0.37.0", default-features = false , features = ["wgpu" , "default"] }
 
 
-windows = { version = "0.62", features= ["Win32_NetworkManagement_WIFI" , "Win32_Foundation"] }
+windows = { version = "0.62", features= ["Win32_NetworkManagement_WiFi" , "Win32_Foundation"] }
