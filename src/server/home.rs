@@ -1,6 +1,5 @@
-use std::os::windows::process::CommandExt;
 use windows::Win32::Foundation::HANDLE;
-use windows::Win32::NetworkManagement::WIFI::{
+use windows::Win32::NetworkManagement::WiFi::{
     WLAN_AVAILABLE_NETWORK_CONNECTED, WLAN_AVAILABLE_NETWORK_LIST, WLAN_INTERFACE_INFO_LIST,
 
 
@@ -22,7 +21,7 @@ pub struct WifiNetwork {
 
 // function to get available wifi 
 pub fn get_available_wifi() -> Vec<WifiNetwork>{
-    let mut network = Vec::new();
+    let mut networks = Vec::new();
 
     // unsafe keyword
     // its for 
@@ -30,7 +29,7 @@ pub fn get_available_wifi() -> Vec<WifiNetwork>{
 
         // init default values for negotiated versions and client handle
         let mut negotiated_version = 0u32;
-        let mut clients_handle = HANDLE::default();
+        let mut client_handle = HANDLE::default();
 
 
         // open wlan connections with negotiated version and client handle on default
@@ -39,14 +38,53 @@ pub fn get_available_wifi() -> Vec<WifiNetwork>{
         }
 
         // enumerate wifi adapters , we set the default value to null for initialization
-        let mut iface_let_ptr: *mut WLAN_INTERFACE_INFO_LIST = std::ptr::null_mut();
+        let mut iface_list_ptr: *mut WLAN_INTERFACE_INFO_LIST = std::ptr::null_mut();
+        if WlanEnumInterfaces(client_handle , None , &mut iface_list_ptr) == 0 && !iface_list_ptr.is_null() {
+            let iface_count = (*iface_list_ptr).dwNumberOfItems as usize;
+            let ifaces = std::slice::from_raw_parts((*iface_list_ptr).InterfaceInfo.as_ptr(), iface_count,);
+      
 
-        // 
-        if WlanEnumInterfaces(client_handle , None , &mut iface_let_ptr) && !iface_list_ptr.is_null() {
-            let iface_count = (*iface_let_ptr).dwNumberOfItems as usize;
+        // read the cached available wifi networks on this wifi card
+        for iface in ifaces {
+            let mut net_list_ptr: *mut WLAN_AVAILABLE_NETWORK_LIST = std::ptr::null_mut();
+
+            if WlanGetAvailableNetworkList(client_handle, &iface.InterfaceGuid, 0 , None , &mut net_list_ptr,) == 0 && !net_list_ptr.is_null() {
+                let net_count = (*net_list_ptr).dwNumberOfItems as usize; // usize is used for accessing vectors , and to make it easy we used non-data type specific pointer
+                let raw_nets = std::slice::from_raw_parts((*net_list_ptr).Network.as_ptr() , net_count,);
+
+
+                for net in raw_nets {
+                    let len = net.dot11Ssid.uSSIDLength as usize;
+
+                    if len == 0 {
+                        continue;
+                    }
+
+                    let ssid = String::from_utf8_lossy(&net.dot11Ssid.ucSSID[..len]).into_owned();
+
+                    if !networks.iter().any(|n:&WifiNetwork| n.ssid == ssid){
+                        networks.push(WifiNetwork {
+                            ssid, 
+                            signal_quality: net.wlanSignalQuality,
+                            is_connected: (net.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED) != 0,
+                        });
+                    }
+                }
+
+                WlanFreeMemory(net_list_ptr.cast());
+                  }
 
         }
 
-        
+             WlanFreeMemory(iface_list_ptr.cast());
+
+            }
+                WlanCloseHandle(client_handle , None);
+
+            
+        }
+        networks
+
     }
-}
+
+
