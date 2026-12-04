@@ -3,6 +3,8 @@ mod config;
 mod server;
 
 use client::homepage::HomePageProperties;
+use client::wifipage::WifiPageProperties;
+use client::route::{Page, render_navbar};
 use eframe::egui;
 
 
@@ -49,7 +51,9 @@ fn main() -> eframe::Result {
 
 #[derive(Default)]
 struct MyApp {
+    current_page: Page,
     homepage: HomePageProperties,
+    wifipage: WifiPageProperties,
 }
 
 
@@ -59,7 +63,15 @@ impl eframe::App for MyApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         egui::Frame::NONE.fill(egui::Color32::WHITE).show (ui, |ui| {
             ui.set_min_size(egui::vec2(700.0, 500.0));
-            self.homepage.home_page_ui(ui);
+
+            // call the render navbar function on each app start
+            render_navbar(ui, &mut self.current_page);
+            
+            // match on the current page to render the appropriate page , from enum to struct
+            match self.current_page{
+                Page::Home => self.homepage.home_page_ui(ui),
+                Page::WifiWhitelistPage => self.wifipage.wifi_page(ui),
+            }
         });
     }
 }

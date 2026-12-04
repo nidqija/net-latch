@@ -142,6 +142,7 @@ impl HomePageProperties {
 
                         if ui.add(refresh_btn).clicked() {
                             self.networks = get_available_wifi();
+                            println!("Refresh network clicked!");
                         }
                     });
                 });
