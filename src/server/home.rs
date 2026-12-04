@@ -55,7 +55,7 @@ pub fn get_available_wifi() -> Vec<WifiNetwork>{
 
                 for net in raw_nets {
                     let len = net.dot11Ssid.uSSIDLength as usize;
-
+                    println!("retrieved wifi!");
                     if len == 0 {
                         continue;
                     }
