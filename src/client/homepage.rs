@@ -1,5 +1,6 @@
 use crate::server::home::{WifiNetwork, get_available_wifi};
 use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Margin, RichText, Stroke, Vec2};
+use egui_phosphor_icons::{icons};
 
 // define a struct to hold the state of the app
 #[derive(Default)]
@@ -10,7 +11,7 @@ pub struct HomePageProperties {
 }
 
 impl HomePageProperties {
-    pub fn home_page_ui(&mut self, ui: &mut egui::Ui) {
+    pub fn home_page_ui(&mut self, ui: &mut egui::Ui, whitelist: &mut Vec<String>) {
         let figtree = FontFamily::Name("Figtree".into());
 
         // Initialize state and fetch Wi-Fi list once on startup instead of every frame
@@ -191,8 +192,21 @@ impl HomePageProperties {
                                     .corner_radius(CornerRadius::same(10))
                                     .inner_margin(Margin::symmetric(16, 12))
                                     .show(ui, |ui| {
+                                       
                                         ui.set_width(ui.available_width());
+                                        
+                                        // accessor to get network ssid value
+                                        ui.push_id(&net.ssid, |ui| {
+                                            
+                                          
+
+                                            
+                                       
                                         ui.horizontal(|ui| {
+
+                                           
+
+                                            
                                             // Custom 4-bar signal strength icon
                                             draw_signal_bars(ui, net.signal_quality, net.is_connected);
                                             ui.add_space(6.0);
@@ -220,6 +234,8 @@ impl HomePageProperties {
                                                         );
                                                     });
                                             }
+
+                                             
 
                                             // Right side: Signal % + Connect action
                                             ui.with_layout(
@@ -254,6 +270,8 @@ impl HomePageProperties {
                                                                 net.ssid
                                                             );
                                                         }
+
+                                                        
                                                     }
 
                                                     ui.add_space(8.0);
@@ -265,9 +283,32 @@ impl HomePageProperties {
                                                         .font(FontId::new(12.5, figtree.clone()))
                                                         .color(text_muted),
                                                     );
+
+                                                   
                                                 },
                                             );
+
+                                             let gear_btn = egui::Button::new(
+                                                            RichText::new(icons::GEAR.as_str())
+                                                                .font(FontId::new(15.0, figtree.clone()))
+                                                                .color(text_muted),
+                                                        )
+                                                        .fill(Color32::WHITE)
+                                                        .stroke(Stroke::new(1.0, border_subtle))
+                                                        .corner_radius(CornerRadius::same(6))
+                                                        .min_size(Vec2::splat(15.0));
+
+                                                        let gear_responses = ui.add(gear_btn);
+
+                                                        if gear_responses.clicked() {
+                                                            println!("Hello");
+                                                        }
+
+                                                        crate::config::options::manage_whitelist(&gear_responses, &net.ssid, whitelist)
+
+
                                         });
+                                         });
                                     });
 
                                 ui.add_space(8.0);
