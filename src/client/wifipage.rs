@@ -14,6 +14,6 @@ pub struct WifiPageProperties{
 impl WifiPageProperties{
 pub fn wifi_page(&mut self, ui: &mut egui::Ui ){
     ui.heading("Hello this is the wifi page");
-
+    
 }
 }

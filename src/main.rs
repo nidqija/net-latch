@@ -9,8 +9,6 @@ use eframe::egui;
 
 
 
-
-
 fn main() -> eframe::Result {
 
     // create a new wgpu setup
@@ -52,6 +50,7 @@ fn main() -> eframe::Result {
 #[derive(Default)]
 struct MyApp {
     current_page: Page,
+    whitelist: Vec<String>,
     homepage: HomePageProperties,
     wifipage: WifiPageProperties,
 }
@@ -69,7 +68,7 @@ impl eframe::App for MyApp {
             
             // match on the current page to render the appropriate page , from enum to struct
             match self.current_page{
-                Page::Home => self.homepage.home_page_ui(ui),
+                Page::Home => self.homepage.home_page_ui(ui , &mut self.whitelist),
                 Page::WifiWhitelistPage => self.wifipage.wifi_page(ui),
             }
         });
