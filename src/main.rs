@@ -6,6 +6,7 @@ use client::homepage::HomePageProperties;
 use client::wifipage::WifiPageProperties;
 use client::route::{Page, render_navbar};
 use eframe::egui;
+use config::whitelist;
 
 
 
@@ -19,7 +20,7 @@ fn main() -> eframe::Result {
     let mut wgpu_setup = 
     eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle();
     wgpu_setup.instance_descriptor.backends = eframe::wgpu::Backends::from_env().unwrap_or(eframe::wgpu::Backends::PRIMARY);
-
+    
 
     let options = eframe::NativeOptions {
         
@@ -37,11 +38,16 @@ fn main() -> eframe::Result {
         options,
         Box::new(|cc| {
             config::font::configure_font(&cc.egui_ctx);
-            Ok(Box::new(<MyApp>::default()))
-        } ),
-        
-        
+
+            // load the whitelist toml file on cold start 
+            let app = MyApp{
+                whitelist: config::whitelist::load_whitelist(),
+                ..Default::default()
+            };
+            Ok(Box::new(app))
+        }),
     
+
     )
     
 }
