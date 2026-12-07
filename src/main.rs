@@ -3,10 +3,10 @@ mod config;
 mod server;
 
 use client::homepage::HomePageProperties;
-use client::wifipage::WifiPageProperties;
+use client::wifipage::NetworkProperties;
 use client::route::{Page, render_navbar};
 use eframe::egui;
-use config::whitelist;
+
 
 
 
@@ -58,7 +58,7 @@ struct MyApp {
     current_page: Page,
     whitelist: Vec<String>,
     homepage: HomePageProperties,
-    wifipage: WifiPageProperties,
+    wifipage: NetworkProperties,
 }
 
 
