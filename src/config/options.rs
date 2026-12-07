@@ -4,6 +4,8 @@ use eframe::{egui::{
 }, wgpu::Color};
 
 use egui_phosphor_icons::icons;
+use crate::config::whitelist;
+
 
 
 pub enum Options {
@@ -39,6 +41,7 @@ pub fn manage_whitelist(gear_response: &Response, ssid: &str, whitelist: &mut Ve
                             .color(Color32::from_rgb(15, 23, 42)),
             ).clicked(){
                 whitelist.push(ssid.to_string());
+                crate::config::whitelist::save_whitelist(whitelist);
                 chosen=Some(Options::ADD_WHITELIST);
             }
             } else {
@@ -54,6 +57,7 @@ pub fn manage_whitelist(gear_response: &Response, ssid: &str, whitelist: &mut Ve
                             .color(Color32::from_rgb(220, 38, 38)),
                 ).clicked(){
                     whitelist.retain(|w| w!= ssid);
+                    crate::config::whitelist::save_whitelist(whitelist);
                     chosen=Some(Options::DELETE_WHITELIST);
                 }
             }

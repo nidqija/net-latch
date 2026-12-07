@@ -7,7 +7,6 @@ use windows::Win32::NetworkManagement::WiFi::{
     WlanOpenHandle,
 };
 
-
 // struct to hold wifi ssid , signal quality and is connected boolean for each wifi network id
 #[derive(Clone , Debug)]
 pub struct WifiNetwork {
@@ -68,6 +67,18 @@ pub fn get_available_wifi() -> Vec<WifiNetwork>{
                             signal_quality: net.wlanSignalQuality,
                             is_connected: (net.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED) != 0,
                         });
+
+                        
+            
+
+                        
+
+                        
+
+
+                        
+
+
                     }
                 }
 
