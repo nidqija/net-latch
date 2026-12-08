@@ -39,9 +39,6 @@ pub fn load_whitelist() -> Vec<String> {
 
 
 
-
-
-
 // function to save whitelist vector into the file
 pub fn save_whitelist(networks: &[String]){
 

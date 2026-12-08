@@ -2,6 +2,8 @@ use crate::server::home::{WifiNetwork, get_available_wifi};
 use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Margin, RichText, Stroke, Vec2};
 use egui_phosphor_icons::{icons};
 
+use crate::server::home;
+
 // define a struct to hold the state of the app
 #[derive(Default)]
 pub struct HomePageProperties {
@@ -176,9 +178,15 @@ impl HomePageProperties {
                             });
                         });
                 } else {
+                    let max_list_width = ui.available_width();
+
                     egui::ScrollArea::vertical()
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
+                            // Reserve space when scrollbar appears so cards never overflow horizontally
+                            let row_width = ui.available_width().min(max_list_width);
+                            ui.set_max_width(row_width);
+
                             for net in &self.networks {
                                 let (card_bg, card_border) = if net.is_connected {
                                     (connected_bg, connected_border)
@@ -192,123 +200,121 @@ impl HomePageProperties {
                                     .corner_radius(CornerRadius::same(10))
                                     .inner_margin(Margin::symmetric(16, 12))
                                     .show(ui, |ui| {
-                                       
-                                        ui.set_width(ui.available_width());
-                                        
+                                        // Subtract left+right inner_margin (16 * 2 = 32) from row_width
+                                        let inner_width = (row_width - 32.0).max(0.0);
+                                        ui.set_width(inner_width);
+                                        ui.set_max_width(inner_width);
+
                                         // accessor to get network ssid value
                                         ui.push_id(&net.ssid, |ui| {
-                                            
-                                          
+                                            ui.horizontal(|ui| {
+                                                // Custom 4-bar signal strength icon
+                                                draw_signal_bars(
+                                                    ui,
+                                                    net.signal_quality,
+                                                    net.is_connected,
+                                                );
+                                                ui.add_space(6.0);
 
-                                            
-                                       
-                                        ui.horizontal(|ui| {
+                                                // SSID + optional Active badge
+                                                ui.label(
+                                                    RichText::new(&net.ssid)
+                                                        .font(FontId::new(15.0, figtree.clone()))
+                                                        .color(text_primary),
+                                                );
 
-                                           
-
-                                            
-                                            // Custom 4-bar signal strength icon
-                                            draw_signal_bars(ui, net.signal_quality, net.is_connected);
-                                            ui.add_space(6.0);
-
-                                            // SSID + optional Active badge
-                                            ui.label(
-                                                RichText::new(&net.ssid)
-                                                    .font(FontId::new(15.0, figtree.clone()))
-                                                    .color(text_primary),
-                                            );
-
-                                            if net.is_connected {
-                                                egui::Frame::NONE
-                                                    .fill(Color32::from_rgb(220, 252, 231))
-                                                    .corner_radius(CornerRadius::same(6))
-                                                    .inner_margin(Margin::symmetric(8, 2))
-                                                    .show(ui, |ui| {
-                                                        ui.label(
-                                                            RichText::new("Active")
-                                                                .font(FontId::new(
-                                                                    11.5,
-                                                                    figtree.clone(),
-                                                                ))
-                                                                .color(connected_text),
-                                                        );
-                                                    });
-                                            }
-
-                                             
-
-                                            // Right side: Signal % + Connect action
-                                            ui.with_layout(
-                                                egui::Layout::right_to_left(egui::Align::Center),
-                                                |ui| {
-                                                    if net.is_connected {
-                                                        ui.add_space(4.0);
-                                                        ui.label(
-                                                            RichText::new("Connected")
-                                                                .font(FontId::new(
-                                                                    12.5,
-                                                                    figtree.clone(),
-                                                                ))
-                                                                .color(connected_text),
-                                                        );
-                                                    } else {
-                                                        let connect_btn = egui::Button::new(
-                                                            RichText::new("Connect")
-                                                                .font(FontId::new(
-                                                                    12.5,
-                                                                    figtree.clone(),
-                                                                ))
-                                                                .color(Color32::WHITE),
-                                                        )
-                                                        .fill(accent_blue)
+                                                if net.is_connected {
+                                                    egui::Frame::NONE
+                                                        .fill(Color32::from_rgb(220, 252, 231))
                                                         .corner_radius(CornerRadius::same(6))
-                                                        .min_size(Vec2::new(76.0, 28.0));
-
-                                                        if ui.add(connect_btn).clicked() {
-                                                            println!(
-                                                                "Connect clicked for {}",
-                                                                net.ssid
+                                                        .inner_margin(Margin::symmetric(8, 2))
+                                                        .show(ui, |ui| {
+                                                            ui.label(
+                                                                RichText::new("Active")
+                                                                    .font(FontId::new(
+                                                                        11.5,
+                                                                        figtree.clone(),
+                                                                    ))
+                                                                    .color(connected_text),
                                                             );
-                                                        }
+                                                        });
+                                                }
 
-                                                        
-                                                    }
-
-                                                    ui.add_space(8.0);
-                                                    ui.label(
-                                                        RichText::new(format!(
-                                                            "{}%",
-                                                            net.signal_quality
-                                                        ))
-                                                        .font(FontId::new(12.5, figtree.clone()))
-                                                        .color(text_muted),
-                                                    );
-
-                                                   
-                                                },
-                                            );
-
-                                             let gear_btn = egui::Button::new(
+                                                // Right side (laid out right -> left: Gear, Connect/Connected, Signal %)
+                                                ui.with_layout(
+                                                    egui::Layout::right_to_left(
+                                                        egui::Align::Center,
+                                                    ),
+                                                    |ui| {
+                                                        let gear_btn = egui::Button::new(
                                                             RichText::new(icons::GEAR.as_str())
-                                                                .font(FontId::new(15.0, figtree.clone()))
+                                                                .font(FontId::new(
+                                                                    15.0,
+                                                                    figtree.clone(),
+                                                                ))
                                                                 .color(text_muted),
                                                         )
                                                         .fill(Color32::WHITE)
                                                         .stroke(Stroke::new(1.0, border_subtle))
                                                         .corner_radius(CornerRadius::same(6))
-                                                        .min_size(Vec2::splat(15.0));
+                                                        .min_size(Vec2::splat(28.0));
 
                                                         let gear_responses = ui.add(gear_btn);
+                                                        crate::config::options::manage_whitelist(
+                                                            &gear_responses,
+                                                            &net.ssid,
+                                                            whitelist,
+                                                        );
 
-                                                        if gear_responses.clicked() {
-                                                            println!("Hello");
+                                                        ui.add_space(6.0);
+
+                                                        if net.is_connected {
+                                                            ui.add_space(4.0);
+                                                            ui.label(
+                                                                RichText::new("Connected")
+                                                                    .font(FontId::new(
+                                                                        12.5,
+                                                                        figtree.clone(),
+                                                                    ))
+                                                                    .color(connected_text),
+                                                            );
+                                                        } else {
+                                                            let connect_btn = egui::Button::new(
+                                                                RichText::new("Connect")
+                                                                    .font(FontId::new(
+                                                                        12.5,
+                                                                        figtree.clone(),
+                                                                    ))
+                                                                    .color(Color32::WHITE),
+                                                            )
+                                                            .fill(accent_blue)
+                                                            .corner_radius(CornerRadius::same(6))
+                                                            .min_size(Vec2::new(76.0, 28.0));
+
+                                                            if ui.add(connect_btn).clicked() {
+                                                                println!(
+                                                                    "Connect clicked for {}",
+                                                                    net.ssid
+                                                                );
+                                                            }
                                                         }
 
-                                                        crate::config::options::manage_whitelist(&gear_responses, &net.ssid, whitelist)
-
-
+                                                        ui.add_space(8.0);
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "{}%",
+                                                                net.signal_quality
+                                                            ))
+                                                            .font(FontId::new(
+                                                                12.5,
+                                                                figtree.clone(),
+                                                            ))
+                                                            .color(text_muted),
+                                                        );
+                                                    },
+                                                );
+                                            });
                                         });
-                                         });
                                     });
 
                                 ui.add_space(8.0);

@@ -4,7 +4,7 @@ use windows::Win32::NetworkManagement::WiFi::{
 
 
     WlanCloseHandle, WlanEnumInterfaces, WlanFreeMemory, WlanGetAvailableNetworkList,
-    WlanOpenHandle,
+    WlanOpenHandle, WlanScan
 };
 
 // struct to hold wifi ssid , signal quality and is connected boolean for each wifi network id
@@ -71,13 +71,6 @@ pub fn get_available_wifi() -> Vec<WifiNetwork>{
                         
             
 
-                        
-
-                        
-
-
-                        
-
 
                     }
                 }
@@ -97,5 +90,38 @@ pub fn get_available_wifi() -> Vec<WifiNetwork>{
         networks
 
     }
+
+
+// trigger wifi scan on each time span ( 2s )
+pub fn trigger_wifi_scan() {
+    unsafe {
+        let mut ver = 0u32;
+        let mut handle = HANDLE::default();
+
+        if WlanOpenHandle(2, None, &mut ver, &mut handle) != 0 {
+            return;
+        }
+
+        let mut iface_list: *mut WLAN_INTERFACE_INFO_LIST = std::ptr::null_mut();
+
+
+        if WlanEnumInterfaces(handle,None, &mut iface_list) == 0 && !iface_list.is_null(){
+            let count = (*iface_list).dwNumberOfItems as usize;
+            let ifaces = std::slice::from_raw_parts((*iface_list).InterfaceInfo.as_ptr(),count);
+
+            for iface in ifaces {
+
+                // tells the wifi radio to actively scan all channels
+                let _ = WlanScan(handle, &iface.InterfaceGuid , None , None , None);
+            }
+
+            // destructor to remove pointer form heap memory
+            WlanFreeMemory(iface_list.cast());
+        }
+
+        // destructor to close the opened WLAN handle
+        WlanCloseHandle(handle, None);
+    }
+}
 
 

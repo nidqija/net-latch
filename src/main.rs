@@ -7,6 +7,8 @@ use client::wifipage::NetworkProperties;
 use client::route::{Page, render_navbar};
 use eframe::egui;
 
+use crate::server::home::trigger_wifi_scan;
+
 
 
 
@@ -21,6 +23,13 @@ fn main() -> eframe::Result {
     eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle();
     wgpu_setup.instance_descriptor.backends = eframe::wgpu::Backends::from_env().unwrap_or(eframe::wgpu::Backends::PRIMARY);
     
+
+    std::thread::spawn(|| {
+        loop {
+            trigger_wifi_scan();
+            std::thread::sleep(std::time::Duration::from_secs(30));
+        }
+    });
 
     let options = eframe::NativeOptions {
         
