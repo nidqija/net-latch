@@ -84,7 +84,7 @@ impl eframe::App for MyApp {
             // match on the current page to render the appropriate page , from enum to struct
             match self.current_page{
                 Page::Home => self.homepage.home_page_ui(ui , &mut self.whitelist),
-                Page::WifiWhitelistPage => self.wifipage.wifi_page(ui),
+                Page::WifiWhitelistPage => self.wifipage.wifi_page(ui, &mut self.whitelist),
             }
         });
     }
