@@ -12,6 +12,8 @@ pub struct WhitelistConfig{
     pub networks: Vec<String>
 }
 
+
+
 // function to generate the file for network whitelist
 fn whitelist_file_generate() -> PathBuf{
   if let Ok(appdata) = std::env::var("APPDATA"){
