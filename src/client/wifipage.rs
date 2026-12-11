@@ -1,3 +1,6 @@
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use crate::config::whitelist;
 use eframe::egui::{
     self, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Margin, RichText, Sense, Stroke,
@@ -7,7 +10,7 @@ use egui_phosphor_icons::icons;
 
 #[derive(Default)]
 pub struct NetworkProperties {
-    pub auto_failover: bool,
+    pub auto_failover: Arc<AtomicBool>,
 }
 
 enum WhitelistAction {
@@ -61,7 +64,9 @@ impl NetworkProperties {
                     });
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let (pill_bg, pill_border, pill_fg, status_text) = if self.auto_failover {
+
+                        let is_on = self.auto_failover.load(Ordering::Relaxed);
+                        let (pill_bg, pill_border, pill_fg, status_text) = if is_on {
                             (
                                 active_bg,
                                 active_border,
@@ -101,7 +106,7 @@ impl NetworkProperties {
                             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
                         }
                         if toggle_resp.clicked() {
-                            self.auto_failover = !self.auto_failover;
+                            self.auto_failover.store(!is_on, Ordering::Relaxed);
                         }
                     });
                 });
