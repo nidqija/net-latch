@@ -1,6 +1,6 @@
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::NetworkManagement::WiFi::{
-    WLAN_AVAILABLE_NETWORK_CONNECTED, WLAN_AVAILABLE_NETWORK_LIST, WLAN_CONNECTION_PARAMETERS, WLAN_INTERFACE_INFO_LIST, WlanCloseHandle, WlanConnect, WlanEnumInterfaces, WlanFreeMemory, WlanGetAvailableNetworkList, WlanOpenHandle, WlanScan, dot11_BSS_type_any, wlan_connection_mode_profile
+    WLAN_AVAILABLE_NETWORK_CONNECTED, WLAN_AVAILABLE_NETWORK_LIST, WLAN_CONNECTION_PARAMETERS, WLAN_INTERFACE_INFO_LIST, WlanCloseHandle, WlanConnect, WlanEnumInterfaces, WlanFreeMemory, WlanGetAvailableNetworkList, WlanOpenHandle, WlanScan, dot11_BSS_type_infrastructure, wlan_connection_mode_profile
 };
 
 use windows::core::PCWSTR;
@@ -79,15 +79,20 @@ pub fn connect_to_wifi(ssid: &str) -> bool {
             strProfile: PCWSTR(wide_profile.as_ptr()),
             pDot11Ssid: std::ptr::null_mut(),
             pDesiredBssidList: std::ptr::null_mut(),
-            dot11BssType: dot11_BSS_type_any,
+            dot11BssType: dot11_BSS_type_infrastructure,
             dwFlags: 0,
         };
 
         // for all in interfaces existed, connect to network that 
         for iface in ifaces {
-            if WlanConnect(handle, &iface.InterfaceGuid, &params, None) == 0 {
+            let status =  WlanConnect(handle, &iface.InterfaceGuid, &params, None);
+            
+            if status == 0{
                 connected = true;
                 break;
+
+            } else {
+                 println!("WlanConnect('{ssid}') failed with Win32 error code: {status}");
             }
         }
         
@@ -121,23 +126,27 @@ pub fn start_auto_failover(auto_switch_enabled: Arc<AtomicBool>){
         // init cooldown duration to 1 minute
         let cooldown_duration = Duration::from_secs(60);
 
+        let mut last_attempted: Option<String> = None;
+
         loop {
             std::thread::sleep(Duration::from_secs(3));
 
             if !auto_switch_enabled.load(Ordering::Relaxed){
                 fail_streak = 0;
+                last_attempted = None;
                 continue;
             }
 
 
             if is_wifi_alive() {
                 fail_streak = 0;
+                last_attempted = None;
                 continue;
             }
 
             fail_streak += 1;
             
-            println!("Wifi checked faild ({fail_streak}/2)");
+            println!("Wifi checked failed ({fail_streak}/2)");
 
 
             if fail_streak < 2 {
@@ -148,6 +157,9 @@ pub fn start_auto_failover(auto_switch_enabled: Arc<AtomicBool>){
 
             let available = get_available_wifi();
             let whitelist = load_whitelist();
+            println!("Whitelist queue: {:?}", whitelist);
+
+  
 
             if let Some(current) = available.iter().find(|n| n.is_connected){
                 println!("Marking '{}' on 60s cooldown" , current.ssid);
@@ -156,32 +168,53 @@ pub fn start_auto_failover(auto_switch_enabled: Arc<AtomicBool>){
                 cooldowns.insert(current.ssid.clone(), Instant::now());
             }
 
-            let next_target = whitelist.iter().find(|ssid| {
+            if let Some(prev_target) = last_attempted.take() {
+                println!("Previous Target: '{prev_target}  failed to get internet, cooling down 60s");
+                cooldowns.insert(prev_target, Instant::now());
+            }
+                
+            // init the start switch to false 
+            // this variable is used to 
+            let mut started_switch = false;
+            
 
+            
+            for target_ssid in &whitelist {
+                
+           
                 // check for wifi that is in range with our current ip location in the whitelist and not on cooldown
-                let in_range = available.iter().any(|n| &n.ssid == *ssid && !n.is_connected);
-                let on_cooldown = cooldowns.get(*ssid).is_some_and(|t| t.elapsed() < cooldown_duration);
-                in_range && !on_cooldown 
-            });
+                let in_range = available.iter().any(|n| &n.ssid == target_ssid && !n.is_connected);
+                let on_cooldown = cooldowns.get(target_ssid).is_some_and(|t| t.elapsed() < cooldown_duration);
+                
 
-
+                if !in_range || on_cooldown {
+                    println!("Skipping '{target_ssid}' (in_range={in_range}, on_cooldown={on_cooldown})");
+                    continue;
+                }
+        
             // auto mount to the backup wifi list in queue with whitelist 
-            if let Some(target_ssid) = next_target {
                 println!("Auto switching to backup wifi: {target_ssid}");
 
                 // start a connection to connect to the backup wifi in whitelist 
+                // if the connection is successful, flag the started_switch to true
+                // update the last attempted variable to the current wifi we are connecting to 
                 if connect_to_wifi(target_ssid){
+                    last_attempted = Some(target_ssid.clone());
+                    started_switch = true;
                     std::thread::sleep(Duration::from_secs(8));
+                    break;
                 } else {
-
-                    // if passed the limit of 8 seconds, start a cooldown to avoid false disconnection
+                    // if connection failed, move to the next queue
+                    // if passed the limit of 8 seconds, move to the next wifi in queue of the whitelist to auto connect
                     // and restart the list from the top again for reconnecting
-                    println!("Failed to connect to '{target_ssid}' , cooling down for 60s");
+                    println!("Failed to connect to '{target_ssid}' , trying in the next wifi in queue");
                     cooldowns.insert(target_ssid.clone(), Instant::now());
 
                 }
-            } else {
-                  println!("No backup whitelisted WIFI available in range right now")  
+            } 
+
+            if !started_switch {
+                println!("No backup whitelisted WIFI available in range right now");
             }
         }
 
