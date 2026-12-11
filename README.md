@@ -91,3 +91,9 @@ cargo run
 cargo build --release
 ```
 The standalone executable will be generated at `target\release\netlatch_project.exe`.
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
