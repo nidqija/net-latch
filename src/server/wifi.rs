@@ -155,6 +155,34 @@ pub fn start_auto_failover(auto_switch_enabled: Arc<AtomicBool>){
                 // we clone this ssid to be used in hash maps
                 cooldowns.insert(current.ssid.clone(), Instant::now());
             }
+
+            let next_target = whitelist.iter().find(|ssid| {
+
+                // check for wifi that is in range with our current ip location in the whitelist and not on cooldown
+                let in_range = available.iter().any(|n| &n.ssid == *ssid && !n.is_connected);
+                let on_cooldown = cooldowns.get(*ssid).is_some_and(|t| t.elapsed() < cooldown_duration);
+                in_range && !on_cooldown 
+            });
+
+
+            // auto mount to the backup wifi list in queue with whitelist 
+            if let Some(target_ssid) = next_target {
+                println!("Auto switching to backup wifi: {target_ssid}");
+
+                // start a connection to connect to the backup wifi in whitelist 
+                if connect_to_wifi(target_ssid){
+                    std::thread::sleep(Duration::from_secs(8));
+                } else {
+
+                    // if passed the limit of 8 seconds, start a cooldown to avoid false disconnection
+                    // and restart the list from the top again for reconnecting
+                    println!("Failed to connect to '{target_ssid}' , cooling down for 60s");
+                    cooldowns.insert(target_ssid.clone(), Instant::now());
+
+                }
+            } else {
+                  println!("No backup whitelisted WIFI available in range right now")  
+            }
         }
 
     });
