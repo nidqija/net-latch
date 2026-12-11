@@ -1,0 +1,76 @@
+image: Visual Studio 2022
+
+skip_commits:
+  message: /\[skip ci\]/
+
+environment:
+  CARGO_TERM_COLOR: always
+
+install:
+  - appveyor DownloadFile https://win.rustup.rs/ -FileName rustup-init.exe
+  - rustup-init.exe -y --default-toolchain stable --default-host x86_64-pc-windows-msvc
+  - set PATH=%PATH%;C:\Users\appveyor\.cargo\bin
+  - rustc -V
+  - cargo -V
+
+cache:
+  - C:\Users\appveyor\.cargo\registry -> Cargo.lock
+  - target -> Cargo.lock
+
+build_script:
+  - cargo build --release
+
+test_script:
+  - cargo test --release
+
+artifacts:
+  - path: target\release\netlatch_project.exe
+    name: NetLatch-Windows-x64
+
+# Optional: Auto-update CHANGELOG.md when a PR is merged into `main`
+# (Runs automatically if you add a GitHub token named `GH_TOKEN` in AppVeyor -> Settings -> Environment)
+on_success:
+  - ps: |
+      if ($env:APPVEYOR_REPO_BRANCH -eq "main" -and -not $env:APPVEYOR_PULL_REQUEST_NUMBER -and $env:GH_TOKEN) {
+        $headers = @{
+          Authorization = "Bearer $env:GH_TOKEN"
+          Accept        = "application/vnd.github+json"
+        }
+        $repo = $env:APPVEYOR_REPO_NAME
+        $sha  = $env:APPVEYOR_REPO_COMMIT
+        $prs  = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/commits/$sha/pulls" -Headers $headers
+
+        if ($prs -and $prs.Count -gt 0) {
+          $pr      = $prs[0]
+          $num     = $pr.number
+          $title   = $pr.title
+          $url     = $pr.html_url
+          $author  = $pr.user.login
+          $date    = (Get-Date).ToString("yyyy-MM-dd")
+          $short   = $sha.Substring(0, 7)
+          $body    = if ($pr.body) { ($pr.body -replace '(?s)<!--.*?-->', '').Trim() } else { "_No feature description provided._" }
+
+          $cargo   = Get-Content "Cargo.toml" -Raw
+          $ver     = if ($cargo -match '(?m)^version\s*=\s*"([^"]+)"') { $Matches[1] } else { "0.1.0" }
+
+          $marker  = "<!-- CHANGELOG_ENTRIES -->"
+          $file    = "CHANGELOG.md"
+          $existing = if (Test-Path $file) { Get-Content $file -Raw } else {
+            "# Developer Changelog`n`nAll notable features, fixes, and developer updates merged into ``main`` are automatically documented in this file.`n`n$marker`n"
+          }
+
+          if ($existing -notmatch "\(\[#$num\]\(") {
+            $entry = "## [$date] $title ([#$num]($url))`n`n**Crate Version:** ``v$ver`` | **Author:** [@$author](https://github.com/$author) | **Commit:** [``$short``](https://github.com/$repo/commit/$sha)`n`n### Feature Description`n`n$body`n`n---`n"
+            $parts = $existing -split [regex]::Escape($marker), 2
+            $updated = "$($parts[0])$marker`n`n$entry`n$($parts[1].TrimStart())"
+            Set-Content -Path $file -Value $updated.TrimEnd() -Encoding UTF8
+
+            git config user.name "appveyor-bot"
+            git config user.email "ci@appveyor.com"
+            git checkout main
+            git add CHANGELOG.md
+            git commit -m "docs(changelog): add entry for PR #$num [skip ci]"
+            git push "https://x-access-token:$($env:GH_TOKEN)@github.com/$repo.git" HEAD:main
+          }
+        }
+      }
