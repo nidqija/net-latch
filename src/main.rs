@@ -3,10 +3,9 @@ mod config;
 mod server;
 
 use client::homepage::HomePageProperties;
-use client::wifipage::NetworkProperties;
 use client::route::{Page, render_navbar};
+use client::wifipage::NetworkProperties;
 use eframe::egui;
-use eframe::egui::accesskit::AriaCurrent::False;
 
 use crate::server::home::trigger_wifi_scan;
 
@@ -45,28 +44,31 @@ fn main() -> eframe::Result {
 
     // start the auto switch value with a false default value during app boot
     let auto_switch = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    server::wifi::start_auto_failover(auto_switch.clone());
-
+    let failover_state = server::wifi::new_failover_state();
+    server::wifi::start_auto_failover(auto_switch.clone(), failover_state.clone());
 
     eframe::run_native(
-        "My first rust app"
-        , 
+        "My first rust app",
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             config::font::configure_font(&cc.egui_ctx);
+            server::wifi::attach_egui_ctx(&failover_state, cc.egui_ctx.clone());
 
-            // load the whitelist toml file on cold start 
-            let app = MyApp{
+            // load the whitelist toml file on cold start
+            let app = MyApp {
                 whitelist: config::whitelist::load_whitelist(),
-                wifipage: NetworkProperties { auto_failover: auto_switch, },
+                wifipage: NetworkProperties {
+                    auto_failover: auto_switch,
+                    failover_state,
+                    ..Default::default()
+                },
                 ..Default::default()
             };
             Ok(Box::new(app))
         }),
-    
-
     )
-    
+
+
 }
 
 
